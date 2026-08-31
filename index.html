@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>단위 변환기</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; display: flex;
+            justify-content: center; align-items: center;
+            font-family: Arial, sans-serif; background: #f4f6f8; color: #222;
+        }
+        .container {
+            width: 100%; max-width: 520px; margin: 20px; padding: 32px;
+            background: white; border-radius: 16px;
+            box-shadow: 0 10px 35px rgba(0,0,0,.08);
+        }
+        h1 { margin-top: 0; margin-bottom: 8px; text-align: center; }
+        .description { margin-bottom: 28px; text-align: center; color: #666; }
+        .form-group { margin-bottom: 18px; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; }
+        select, input {
+            width: 100%; height: 48px; padding: 0 12px;
+            border: 1px solid #d6d9dd; border-radius: 8px;
+            font-size: 16px; background: white;
+        }
+        select:focus, input:focus { outline: none; border-color: #333; }
+        .unit-row {
+            display: grid; grid-template-columns: 1fr 50px 1fr;
+            gap: 10px; align-items: end;
+        }
+        .arrow {
+            height: 48px; display: flex; align-items: center;
+            justify-content: center; font-size: 24px;
+        }
+        button {
+            width: 100%; height: 50px; margin-top: 10px; border: none;
+            border-radius: 8px; background: #111827; color: white;
+            font-size: 17px; font-weight: bold; cursor: pointer;
+        }
+        button:hover { background: #263244; }
+        .result {
+            margin-top: 24px; padding: 20px; border-radius: 10px;
+            background: #ecfdf5; text-align: center;
+        }
+        .result-title { margin-bottom: 8px; color: #047857; font-size: 14px; }
+        .result-value { font-size: 28px; font-weight: bold; word-break: break-all; }
+        .error {
+            margin-top: 24px; padding: 16px; border-radius: 10px;
+            background: #fef2f2; color: #b91c1c; text-align: center;
+        }
+        @media (max-width: 500px) {
+            .container { padding: 22px; }
+            .unit-row { grid-template-columns: 1fr; }
+            .arrow { height: 20px; transform: rotate(90deg); }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>단위 변환기</h1>
+    <div class="description">길이, 무게, 온도를 간편하게 변환하세요.</div>
+
+    <form method="POST">
+        <div class="form-group">
+            <label for="category">1. 단위 종류</label>
+            <select id="category" name="category" onchange="changeCategory()">
+                <option value="length" {% if category == 'length' %}selected{% endif %}>길이</option>
+                <option value="weight" {% if category == 'weight' %}selected{% endif %}>무게</option>
+                <option value="temperature" {% if category == 'temperature' %}selected{% endif %}>온도</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="value">2. 변환할 값</label>
+            <input type="number" id="value" name="value" step="any"
+                   placeholder="숫자를 입력하세요" value="{{ value }}" required>
+        </div>
+
+        <div class="form-group">
+            <label>3. 변환 단위</label>
+            <div class="unit-row">
+                <select id="from_unit" name="from_unit" required></select>
+                <div class="arrow">→</div>
+                <select id="to_unit" name="to_unit" required></select>
+            </div>
+        </div>
+
+        <button type="submit">변환하기</button>
+    </form>
+
+    {% if result is not none %}
+    <div class="result">
+        <div class="result-title">변환 결과</div>
+        <div class="result-value">{{ result }}</div>
+    </div>
+    {% endif %}
+
+    {% if error %}
+    <div class="error">{{ error }}</div>
+    {% endif %}
+</div>
+
+<script>
+const units = {
+    length: [
+        { value: "mm", label: "밀리미터 (mm)" },
+        { value: "cm", label: "센티미터 (cm)" },
+        { value: "m", label: "미터 (m)" },
+        { value: "km", label: "킬로미터 (km)" },
+        { value: "inch", label: "인치 (inch)" },
+        { value: "ft", label: "피트 (ft)" }
+    ],
+    weight: [
+        { value: "g", label: "그램 (g)" },
+        { value: "kg", label: "킬로그램 (kg)" },
+        { value: "lb", label: "파운드 (lb)" },
+        { value: "oz", label: "온스 (oz)" }
+    ],
+    temperature: [
+        { value: "c", label: "섭씨 (°C)" },
+        { value: "f", label: "화씨 (°F)" },
+        { value: "k", label: "켈빈 (K)" }
+    ]
+};
+
+const serverFromUnit = "{{ from_unit }}";
+const serverToUnit = "{{ to_unit }}";
+
+function changeCategory(useServerValues = false) {
+    const category = document.getElementById("category").value;
+    const fromSelect = document.getElementById("from_unit");
+    const toSelect = document.getElementById("to_unit");
+
+    fromSelect.innerHTML = "";
+    toSelect.innerHTML = "";
+
+    units[category].forEach(unit => {
+        const fromOption = document.createElement("option");
+        fromOption.value = unit.value;
+        fromOption.textContent = unit.label;
+        const toOption = document.createElement("option");
+        toOption.value = unit.value;
+        toOption.textContent = unit.label;
+        fromSelect.appendChild(fromOption);
+        toSelect.appendChild(toOption);
+    });
+
+    if (useServerValues) {
+        if (units[category].some(unit => unit.value === serverFromUnit)) {
+            fromSelect.value = serverFromUnit;
+        }
+        if (units[category].some(unit => unit.value === serverToUnit)) {
+            toSelect.value = serverToUnit;
+        }
+    } else {
+        if (category === "length") {
+            fromSelect.value = "m"; toSelect.value = "cm";
+        }
+        if (category === "weight") {
+            fromSelect.value = "kg"; toSelect.value = "g";
+        }
+        if (category === "temperature") {
+            fromSelect.value = "c"; toSelect.value = "f";
+        }
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => changeCategory(true));
+</script>
+</body>
+</html>
